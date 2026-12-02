@@ -3,11 +3,10 @@ const stages=require('./stages.cjs'),rooms=new Map();
 const publicStages=stages.map(({title,story,url,hints})=>({title,story,url,hints}));
 const token=()=>crypto.randomBytes(24).toString('hex');
 const normalize=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-const SOFT_TIMEOUT=8000,HARD_TIMEOUT=30000;
-function expired(r,now=Date.now()){return r.members.some(t=>now-r.seen.get(t)>=HARD_TIMEOUT)}
+// A missing heartbeat pauses the expedition but never expires its room.
+// Only a validated leave request closes the room.
+const SOFT_TIMEOUT=8000;
 function connectionPaused(r,now=Date.now()){return r.members.some(t=>now-r.seen.get(t)>=SOFT_TIMEOUT)}
-function cleanup(){const now=Date.now();for(const [code,r] of rooms)if(expired(r,now))rooms.delete(code)}
-setInterval(cleanup,2000).unref();
 function view(r,t){
  const role=r.members.indexOf(t),started=r.members.length===r.size,waitingForConnection=connectionPaused(r);
  return {size:r.size,joined:r.members.length,started,stage:r.stage,role,publicStages,manualPaused:r.manualPaused,connectionPaused:waitingForConnection,paused:r.manualPaused||waitingForConnection,clues:started?(stages[r.stage]?.clues.filter((_,i)=>i%r.size===role)||[]):[]};
@@ -20,7 +19,7 @@ const server=http.createServer(async(req,res)=>{
   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>8192)return send(413,{error:'Request too large'})}
   const b=JSON.parse(raw||'{}'),a=req.url.slice(5),now=Date.now();
   if(a==='create'){
-   cleanup();const size=Number(b.size);
+   const size=Number(b.size);
    if(!Number.isInteger(size)||size<2||size>5)return send(400,{error:'Choose 2–5 players'});
    if(rooms.size>=1000)return send(503,{error:'Server full'});
    let code;do{code=crypto.randomBytes(4).toString('hex').toUpperCase()}while(rooms.has(code));
@@ -28,7 +27,7 @@ const server=http.createServer(async(req,res)=>{
    return send(200,{code,token:t});
   }
   const r=rooms.get(b.code);
-  if(!r||expired(r,now)){if(r)rooms.delete(b.code);return send(404,{error:'Room closed. Create or join a new room with a new code.'})}
+  if(!r)return send(404,{error:'Room closed. Create or join a new room with a new code.'});
   if(a==='join'){
    if(r.members.length>=r.size)return send(409,{error:'Room full'});
    if(connectionPaused(r,now))return send(409,{error:'A player is reconnecting. Please try again.'});
