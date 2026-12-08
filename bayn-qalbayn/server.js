@@ -3,7 +3,10 @@ const express = require('express');
 const http = require('http');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
-const questions = require('./questions');
+const questions = require('./questions').map(q=>({
+ ...q, id:crypto.createHash('sha256').update(q.type+'|'+q.text).digest('hex').slice(0,16)
+}));
+const knownQuestionIds = new Set(questions.map(q=>q.id));
 
 const app = express();
 app.disable('x-powered-by');
@@ -19,6 +22,36 @@ const TYPES = ['truth','dare','choice','memory'];
 const cleanName = x => typeof x === 'string' ? x.trim().slice(0,24).replace(/[<>\r\n]/g,'') : '';
 const cleanCode = x => String(x||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
 const validSession = x => typeof x === 'string' && /^[a-zA-Z0-9_-]{12,90}$/.test(x);
+function mergeSeen(room, payload) {
+ const ids=Array.isArray(payload?.seenIds)?payload.seenIds.slice(0,500):[];
+ for(const id of ids) if(typeof id==='string'&&knownQuestionIds.has(id)) room.seen.add(id);
+}
+function pickCards(room, eligible) {
+ // Draw every unseen card first, balanced across all four types.
+ // Once a mood's pool is exhausted, begin another cycle without duplicates in a round.
+ const unused=shuffle(eligible.filter(q=>!room.seen.has(q.id)));
+ const drawn=[];
+ const drawFrom=(items)=>{
+  const pools=Object.fromEntries(TYPES.map(t=>[t,shuffle(items.filter(q=>q.type===t))]));
+  while(drawn.length<room.length){
+   let moved=false;
+   for(const type of shuffle(TYPES)){
+    const card=pools[type].shift();
+    if(card){drawn.push(card);moved=true;if(drawn.length>=room.length)break;}
+   }
+   if(!moved)break;
+  }
+ };
+ drawFrom(unused);
+ if(drawn.length<room.length){
+  const eligibleIds=new Set(eligible.map(q=>q.id));
+  room.seen=new Set([...room.seen].filter(id=>!eligibleIds.has(id)));
+  const selectedIds=new Set(drawn.map(q=>q.id));
+  drawFrom(eligible.filter(q=>!selectedIds.has(q.id)));
+ }
+ for(const q of drawn)room.seen.add(q.id);
+ return drawn;
+}
 const shuffle = a => { const b=[...a]; for(let i=b.length-1;i>0;i--){const j=crypto.randomInt(i+1);[b[i],b[j]]=[b[j],b[i]];} return b; };
 function roomCode() { for(let i=0;i<100;i++){const code=crypto.randomBytes(4).toString('hex').slice(0,6).toUpperCase(); if(!rooms.has(code)) return code;} throw new Error('Cannot create room'); }
 function ackReply(ack, data) { if(typeof ack === 'function') ack(data); }
@@ -28,8 +61,10 @@ function publicState(room, youId) {
  return {
   code:room.code,phase:room.phase,hostId:room.hostId,youId,
   vibe:room.vibe,length:room.length,index:room.index,
+  seenIds:[...room.seen],
+  remaining:questions.filter(q=>(room.vibe==='mix'||q.vibe==='all'||q.vibe===room.vibe)&&!room.seen.has(q.id)).length,
   players:room.players.map(p=>({id:p.id,name:p.name,connected:p.connected,score:p.score})),
-  card:room.phase==='playing' && current ? {type:current.type,text:current.text,playerId:room.players[room.index%2].id} : null,
+  card:room.phase==='playing' && current ? {id:current.id,type:current.type,text:current.text,playerId:room.players[room.index%2].id} : null,
   step:room.step,answer:room.step==='judging'?room.answer:null,
   winner:room.phase==='finished' ? room.players.filter(p=>p.score===Math.max(...room.players.map(x=>x.score))).map(p=>p.id) : null
  };
@@ -57,14 +92,14 @@ io.on('connection', socket=>{
   const name=cleanName(payload.name)||'قلبي';const sid=payload.sessionId;
   if(!validSession(sid))return ackReply(ack,{ok:false,error:'تعذّر التعرف على جهازك. حدّث الصفحة.'});
   if(rooms.size>=MAX_ROOMS) return ackReply(ack,{ok:false,error:'عدد الغرف كبير حالياً. حاول بعد قليل.'});
-  detach(socket);const code=roomCode();const room={code,players:[],hostId:null,phase:'lobby',vibe:'mix',length:12,deck:[],index:0,step:'answering',answer:null,updated:Date.now()};rooms.set(code,room);
-  join(socket,room,name,sid,ack);room.hostId=room.players[0].id;broadcast(room);
+  detach(socket);const code=roomCode();const room={code,players:[],hostId:null,phase:'lobby',vibe:'mix',length:12,deck:[],index:0,step:'answering',answer:null,seen:new Set(),updated:Date.now()};rooms.set(code,room);
+  mergeSeen(room,payload);join(socket,room,name,sid,ack);room.hostId=room.players[0].id;broadcast(room);
  });
  socket.on('room:join',(payload={},ack)=>{
   const code=cleanCode(payload.code);const name=cleanName(payload.name)||'قلبي';const sid=payload.sessionId;
   if(!validSession(sid))return ackReply(ack,{ok:false,error:'تعذّر التعرف على جهازك. حدّث الصفحة.'});
   const room=rooms.get(code);if(!room)return ackReply(ack,{ok:false,error:'الغرفة غير موجودة. تأكد من الرمز، أو أنشئ غرفة جديدة.'});
-  detach(socket);join(socket,room,name,sid,ack);
+  detach(socket);mergeSeen(room,payload);join(socket,room,name,sid,ack);
  });
  socket.on('room:settings',(settings={},ack)=>{
   const room=inRoom(socket,ack);if(!room)return;
@@ -78,9 +113,7 @@ io.on('connection', socket=>{
   if(socket.data.playerId!==room.hostId)return ackReply(ack,{ok:false,error:'صاحب الغرفة هو من يبدأ الجولة.'});
   if(room.players.length!==2||room.players.some(p=>!p.connected))return ackReply(ack,{ok:false,error:'يجب اتصال اللاعبين قبل بدء اللعب.'});
   const eligible=questions.filter(q=>room.vibe==='mix'||q.vibe==='all'||q.vibe===room.vibe);
-  const shuffled=shuffle(eligible), ordered=[], pools=Object.fromEntries(TYPES.map(t=>[t,shuffled.filter(q=>q.type===t)]));
-  while(ordered.length<room.length){for(const t of shuffle(TYPES)){if(ordered.length>=room.length)break; const next=pools[t].shift();if(next)ordered.push(next);}if(TYPES.every(t=>!pools[t].length))break;}
-  room.deck=ordered;room.index=0;room.phase='playing';room.step='answering';room.answer=null;
+  room.deck=pickCards(room,eligible);room.index=0;room.phase='playing';room.step='answering';room.answer=null;
   for(const p of room.players)p.score=0;
   ackReply(ack,{ok:true});broadcast(room);
  });
