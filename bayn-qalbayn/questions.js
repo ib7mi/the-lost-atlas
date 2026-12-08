@@ -107,7 +107,7 @@ module.exports = [
   {type:'memory',vibe:'deep',text:'ما وعد صغير التزم به أحدكما وكان له أثر كبير؟'},
   {type:'memory',vibe:'deep',text:'اذكر حديثاً تعلّمت منه شيئاً مهماً عن شريكك.'},
   {type:'memory',vibe:'all',text:'ما أجمل شيء حدث في يوم عادي جمعكما؟'},
-  {type:'memory',vibe:'all',text:'لو كتبت عنواناً لفصل من حكايتكما، ماذا سيكون؟'}
+  {type:'memory',vibe:'all',text:'لو كتبت عنواناً لفصل من حكايتكما، ماذا سيكون؟'},
 
   // Expanded question bank: 240 fresh prompts, 20 per type and mood.
   {type:"truth",vibe:"sweet",text:"ما أول فكرة تخطر ببالك عندما تشاهد اسمي على الشاشة؟"},
