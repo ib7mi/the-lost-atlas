@@ -6,13 +6,13 @@ app.get('/health',(_req,res)=>res.json({status:'ok'}));
 const server=http.createServer(app),io=new Server(server,{transports:['websocket','polling'],pingTimeout:25000});
 const rooms=new Map();
 const allowed={
- gender:'female male',body:'slim medium curvy broad',face:'soft round heart oval sharp',
+ gender:'female male',body:'slim medium curvy broad',face:'soft round heart oval sharp',facialHair:'none stubble short full',
  eye:'round almond happy cat',brow:'soft arched straight',mouth:'smile soft full cheeky',
  blush:'none soft peach rose',makeup:'none natural glam pastel',
  hairStyle:'short-bob long-wave ponytail bun pixie braids curly wolf quiff fade spiky mid-part',
- top:'hoodie jacket tshirt sweater crop blazer dress-top vest',
- bottom:'jeans skirt pants shorts dress-skirt wide-pants',shoes:'sneakers boots heels loafers',
- accessory:'none glasses earrings necklace cap beanie',background:'sunset studio city garden candy'
+ top:'hoodie jacket tshirt sweater crop blazer dress-top vest polo shirt denim bomber leather varsity suit knit coat blouse cardigan dress maxi-dress',
+ bottom:'jeans skirt pants shorts dress-skirt wide-pants cargos leggings mini-skirt chinos',shoes:'sneakers boots heels loafers sandals',
+ accessory:'none glasses earrings necklace cap beanie watch scarf headphones',background:'sunset studio city garden candy'
 };
 const palette={
  skin:['#F9DCC4','#EDC4A3','#D7A37A','#B97C57','#8F5C3B','#6F452C'],
@@ -20,7 +20,7 @@ const palette={
  color1:['#1F2937','#4B5563','#7C3AED','#3B82F6','#EC4899','#EF4444','#F59E0B','#10B981','#14B8A6','#F8FAFC'],
  color2:['#111827','#374151','#A855F7','#2563EB','#F472B6','#DC2626','#FDBA74','#34D399','#67E8F9','#E5E7EB']
 };
-const base={gender:'female',body:'medium',skin:'#EDC4A3',face:'soft',eye:'round',brow:'soft',mouth:'smile',blush:'soft',makeup:'natural',hairStyle:'long-wave',hairColor:'#4D3224',top:'hoodie',bottom:'jeans',shoes:'sneakers',accessory:'none',color1:'#7C3AED',color2:'#A855F7',background:'sunset'};
+const base={gender:'female',body:'medium',skin:'#EDC4A3',face:'soft',eye:'round',brow:'soft',mouth:'smile',blush:'soft',makeup:'natural',facialHair:'none',hairStyle:'long-wave',hairColor:'#4D3224',top:'hoodie',bottom:'jeans',shoes:'sneakers',accessory:'none',color1:'#7C3AED',color2:'#A855F7',background:'sunset'};
 const trim=x=>typeof x==='string'?x.trim().slice(0,24).replace(/[<>\r\n]/g,''):'';
 const validSid=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{12,90}$/.test(s);
 const codeOf=x=>String(x||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
