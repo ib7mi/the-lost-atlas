@@ -51,28 +51,84 @@ html,body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%}
 .btn{touch-action:manipulation}
 }
 </style>
-<script defer>(()=>{
-let active=0; const tabs=['الهوية','الوجه','البشرة والمكياج','الشعر والملابس','ألوان اللبس'];let queued=false;
-function enhance(){
-queued=false;if(!matchMedia('(max-width:800px)').matches)return;
-const editor=document.querySelector('.editor-card');if(!editor||editor.querySelector('.editor-nav'))return;
-const source=document.querySelector('.editor-grid>.avatar-stage .avatar-frame');
-if(source){const el=document.createElement('div');el.className='mobile-preview';el.innerHTML='<div class="preview-inner"><span class="preview-caption">✨ شخصيتك الآن<small class="preview-sub">التغييرات تظهر مباشرة</small></span></div>';el.querySelector('.preview-inner').append(source.cloneNode(true));editor.prepend(el);}
-const nav=document.createElement('div');nav.className='editor-nav';nav.setAttribute('role','tablist');
-const sections=[...editor.querySelectorAll(':scope>.section')];active=Math.min(active,sections.length-1);
-tabs.forEach((label,i)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=i===active?'active':'';
-b.onclick=()=>{active=i;sections.forEach((s,j)=>s.hidden=j!==i);nav.querySelectorAll('button').forEach((x,j)=>x.className=j===i?'active':'');b.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});};nav.append(b);});
-sections.forEach((s,i)=>s.hidden=i!==active);editor.querySelector('.topline')?.insertAdjacentElement('afterend',nav);
-}
-const app=document.getElementById('app');if(app)new MutationObserver(()=>{if(!queued){queued=true;requestAnimationFrame(enhance);}}).observe(app,{childList:true,subtree:true});
-window.addEventListener('resize',enhance,{passive:true});enhance();
-})();</script>
+
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ذوقنا سوا">
+<style>
+/* Avatar wardrobe studio v2: steady live model / adjacent controls */
+.room-wrap{grid-template-columns:230px minmax(0,1fr);align-items:start}
+.side{position:sticky;top:12px}
+.workbench{min-width:0;overflow:visible}
+.editor-grid{grid-template-columns:minmax(220px,.9fr) minmax(270px,1.1fr);gap:14px;align-items:start;direction:ltr}
+.avatar-stage{position:sticky;top:12px;min-height:0;align-self:start;padding:0;direction:rtl}
+.avatar-stage-inner{width:100%;padding:10px;background:linear-gradient(150deg,#322440,#1d172f);border:1px solid rgba(255,255,255,.1);border-radius:24px;box-shadow:0 18px 42px rgba(0,0,0,.18)}
+.avatar-stage .avatar-frame{width:100%;max-width:100%;aspect-ratio:360/580;border-radius:20px;overflow:hidden}
+.avatar-frame svg{width:100%;height:100%;display:block}
+.stage-caption{font-size:.83rem;color:#fce5f3;text-align:center;font-weight:800;margin:10px 0 2px}
+.stage-note{text-align:center;color:#bcb0cd;font-size:.7rem}
+.editor-card{min-width:0;direction:rtl;gap:10px}
+.editor-heading h3{font-size:1.12rem;margin:2px 0 6px}
+.editor-nav{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:7px;padding:5px 2px 10px;scrollbar-width:thin}
+.editor-nav button{flex:0 0 auto;background:rgba(255,255,255,.06);color:#fff;border:1px solid rgba(255,255,255,.13);border-radius:13px;padding:10px 12px;font-weight:800;font-size:.79rem}
+.editor-nav button.active{background:linear-gradient(135deg,#ff89be,#b38fff);color:#241327;border-color:transparent}
+.editor-content{min-width:0;min-height:260px}
+.editor-pane{padding:14px 12px;border:1px solid rgba(255,255,255,.12);border-radius:18px;background:rgba(255,255,255,.045)}
+.pane-title{font-size:.98rem;font-weight:900;margin-bottom:12px}
+.field-group{margin:0 0 16px}.field-group>.hint{margin-bottom:8px;font-weight:700}
+.editor-bottom{display:grid;grid-template-columns:1fr auto;gap:8px;position:sticky;bottom:6px;padding:8px 0;background:#21172f;border-radius:14px;z-index:4}
+.editor-bottom .btn{padding:12px 10px;font-size:.8rem}
+.garment-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.garment-choice{min-width:0;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#fff;border-radius:13px;padding:6px;display:grid;gap:4px;text-align:center;font-size:.71rem;font-weight:800}
+.garment-choice.active{border-color:#ff9fce;background:rgba(255,143,199,.2);box-shadow:0 0 0 1px #ff9fce}
+.garment-thumb{height:105px;overflow:hidden;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.05)}
+.garment-thumb svg{height:105px!important;width:auto!important;max-width:100%;object-fit:cover}
+.garment-choice>span:last-child{line-height:1.3;min-height:2.5em}
+.subgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.opt{min-height:42px}
+.sw{width:36px;height:36px}
+@media(max-width:800px){
+.shell{width:min(100% - 12px,840px)}
+.room-wrap{display:grid!important;grid-template-columns:1fr!important;gap:8px}
+.side{position:relative;top:auto;padding:10px!important}
+.side .code-box{display:flex;align-items:center;justify-content:space-between;gap:7px;margin:5px 0 8px;padding:7px 10px}
+.side .room-code{font-size:1rem;letter-spacing:.1em}
+.side .code-box .btn{font-size:.68rem;padding:7px}
+.side .stack{display:flex;gap:5px}.side .stack .member{flex:1;min-width:0;padding:6px}.side .avatar-dot{width:28px;height:28px;flex:0 0 auto}
+.side .meta-name{font-size:.77rem}.side .meta-sub{font-size:.63rem}
+.side .actions{display:flex;gap:7px}.side .actions .btn{flex:1;padding:9px 4px;font-size:.7rem}
+.side .note,.side .pill{display:none}.side>div[style*="height"]{display:none}
+.workbench{padding:8px!important}
+.editor-grid{display:grid!important;grid-template-columns:minmax(0,42%) minmax(0,58%)!important;align-items:start;gap:6px}
+.editor-grid>.avatar-stage{display:block!important;position:sticky;top:8px;padding:0;min-height:0}
+.avatar-stage-inner{padding:5px;border-radius:15px}
+.avatar-stage .avatar-frame{width:100%;aspect-ratio:360/580;border-radius:13px}
+.stage-caption{font-size:.66rem;line-height:1.5;margin-top:5px}
+.stage-note{font-size:.6rem;line-height:1.4}
+.editor-card{padding:0 3px;min-width:0}
+.editor-heading h3{font-size:.87rem;margin:0 0 4px}
+.editor-heading .eyebrow{font-size:.67rem;margin:0}
+.editor-nav{gap:5px;padding:3px 0 8px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.editor-nav button{font-size:.67rem;padding:8px 9px;white-space:nowrap;border-radius:11px}
+.editor-content{min-height:200px}
+.editor-pane{padding:10px 6px;border-radius:13px}
+.pane-title{font-size:.77rem;line-height:1.5}
+.field-group>.hint{font-size:.68rem}
+.subgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.opt{font-size:.67rem;min-height:39px;padding:7px 2px}
+.garment-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.garment-choice{font-size:.66rem;padding:3px;border-radius:10px}
+.garment-thumb,.garment-thumb svg{height:75px!important}
+.palette{gap:7px}.sw{width:28px;height:28px}
+.editor-bottom{grid-template-columns:1fr;gap:5px;bottom:4px;padding:4px}
+.editor-bottom .btn{padding:9px 4px;font-size:.7rem}
+}
+@media(min-width:801px) and (max-width:1100px){.room-wrap{grid-template-columns:190px 1fr}.editor-grid{grid-template-columns:40% 60%}.garment-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </head>
 <body>
 <div id="app"></div>
 <script src="/socket.io/socket.io.js"></script>
+<script src="/avatar-v2.js"></script>
 <script>
 (()=>{
 const root = document.getElementById('app');
@@ -85,11 +141,11 @@ let nick = stored('sm_nick');
 let tab = qp.get('room') ? 'join' : 'create';
 let invite = (qp.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
 let room = null, activeCode = '', connected = socket.connected, busy = false, toastTimer = null;
-const defaults = {gender:'female',body:'medium',skin:'#EDC4A3',face:'soft',eye:'round',brow:'soft',mouth:'smile',blush:'soft',makeup:'natural',hairStyle:'long-wave',hairColor:'#4D3224',top:'hoodie',bottom:'jeans',shoes:'sneakers',accessory:'none',color1:'#7C3AED',color2:'#A855F7',background:'sunset'};
+const defaults = {gender:'female',body:'medium',skin:'#EDC4A3',face:'soft',eye:'round',brow:'soft',mouth:'smile',blush:'soft',makeup:'natural',hairStyle:'long-wave',facialHair:'none',hairColor:'#4D3224',top:'hoodie',bottom:'jeans',shoes:'sneakers',accessory:'none',color1:'#7C3AED',color2:'#A855F7',background:'sunset'};
 let avatar = loadAvatar();
 let ratings = { compat: 85, style: 85 };
 const optionLabels = {
-  gender:{female:'أنثى',male:'ذكر'}, body:{slim:'نحيف',medium:'متوسط',curvy:'منحني',broad:'عريض'}, face:{soft:'ناعم',round:'دائري',heart:'قلبي',oval:'بيضاوي',sharp:'حاد'}, eye:{round:'دائرية',almond:'لوزية',happy:'مبتسمة',cat:'مسحوبة'}, brow:{soft:'ناعمة',arched:'مقوسة',straight:'مستقيمة'}, mouth:{smile:'ابتسامة',soft:'هادئ',full:'ممتلئ',cheeky:'مرح'}, blush:{none:'بدون',soft:'خفيف',peach:'خوخي',rose:'وردي'}, makeup:{none:'بدون',natural:'طبيعي',glam:'جلوسي',pastel:'باستيل'}, hairStyle:{'short-bob':'بوب قصير','long-wave':'طويل مموج','ponytail':'ذيل حصان','bun':'كعكة','pixie':'قصير جدًا','braids':'ضفائر','curly':'كيرلي','wolf':'وولف كت','quiff':'كويف','fade':'فيد','spiky':'سبايكي','mid-part':'فرق وسطي'}, top:{hoodie:'هودي',jacket:'جاكيت',tshirt:'تيشيرت',sweater:'سويتر',crop:'كروب',blazer:'بليزر','dress-top':'فستان',vest:'فيست'}, bottom:{jeans:'جينز',skirt:'تنورة',pants:'بنطلون',shorts:'شورت','dress-skirt':'فستان','wide-pants':'واسع'}, shoes:{sneakers:'سنيكرز',boots:'بوت',heels:'كعب',loafers:'لوفر'}, accessory:{none:'بدون',glasses:'نظارات',earrings:'أقراط',necklace:'سلسلة',cap:'كاب',beanie:'بيني'}, background:{sunset:'غروب',studio:'ستوديو',city:'مدينة',garden:'حديقة',candy:'كاني'}
+  gender:{female:'أنثى',male:'ذكر'},facialHair:{none:'بدون',stubble:'خفيفة',short:'قصيرة',full:'كثيفة'}, body:{slim:'نحيف',medium:'متوسط',curvy:'منحني',broad:'عريض'}, face:{soft:'ناعم',round:'دائري',heart:'قلبي',oval:'بيضاوي',sharp:'حاد'}, eye:{round:'دائرية',almond:'لوزية',happy:'مبتسمة',cat:'مسحوبة'}, brow:{soft:'ناعمة',arched:'مقوسة',straight:'مستقيمة'}, mouth:{smile:'ابتسامة',soft:'هادئ',full:'ممتلئ',cheeky:'مرح'}, blush:{none:'بدون',soft:'خفيف',peach:'خوخي',rose:'وردي'}, makeup:{none:'بدون',natural:'طبيعي',glam:'جلوسي',pastel:'باستيل'}, hairStyle:{'short-bob':'بوب قصير','long-wave':'طويل مموج','ponytail':'ذيل حصان','bun':'كعكة','pixie':'قصير جدًا','braids':'ضفائر','curly':'كيرلي','wolf':'وولف كت','quiff':'كويف','fade':'فيد','spiky':'سبايكي','mid-part':'فرق وسطي'}, top:{hoodie:'هودي',tshirt:'تيشيرت',jacket:'جاكيت',denim:'جاكيت جينز',leather:'جاكيت جلد',bomber:'بومبر',varsity:'جامعي',coat:'معطف',sweater:'سويتر',knit:'كنزة محبوكة',cardigan:'كارديغان',blazer:'بليزر',suit:'بدلة رسمية',shirt:'قميص',polo:'بولو',vest:'فيست',crop:'كروب',blouse:'بلوزة', 'dress-top':'فستان قصير',dress:'فستان', 'maxi-dress':'فستان طويل'}, bottom:{jeans:'جينز',pants:'بنطلون',chinos:'تشينو',shorts:'شورت',cargos:'كارغو','wide-pants':'واسع',leggings:'ليقنز',skirt:'تنورة','mini-skirt':'تنورة قصيرة'}, shoes:{sneakers:'سنيكرز',boots:'بوت',heels:'كعب',loafers:'لوفر',sandals:'صندل'}, accessory:{none:'بدون',glasses:'نظارات',earrings:'أقراط',necklace:'سلسلة',cap:'كاب',beanie:'بيني',watch:'ساعة',scarf:'وشاح',headphones:'سماعات'}, background:{sunset:'غروب',studio:'ستوديو',city:'مدينة',garden:'حديقة',candy:'كاني'}
   };
 const colorSets = {
   skin:['#F9DCC4','#EDC4A3','#D7A37A','#B97C57','#8F5C3B','#6F452C'],
@@ -116,86 +172,40 @@ function bgStyle(bg){
     candy:'linear-gradient(180deg,#ffd7ea 0%,#fbefff 42%,#b8f2ff 100%)'
   }; return map[bg] || map.sunset;
 }
-function avatarSvg(av = defaults, big = true){
-  const skin=av.skin, hair=av.hairColor, c1=av.color1, c2=av.color2;
-  const face = {
-    soft:{x:92,y:74,w:136,h:154,rx:58}, round:{x:90,y:72,w:140,h:160,rx:70}, heart:{x:94,y:71,w:132,h:154,rx:55}, oval:{x:96,y:68,w:128,h:162,rx:60}, sharp:{x:92,y:70,w:136,h:156,rx:48}
-  }[av.face]||{x:92,y:74,w:136,h:154,rx:58};
-  const eyeY = av.eye==='happy'?140:138;
-  const eyePath = av.eye==='round' ? `<ellipse cx="132" cy="${eyeY}" rx="14" ry="10" fill="#fff"/><ellipse cx="188" cy="${eyeY}" rx="14" ry="10" fill="#fff"/><circle cx="132" cy="${eyeY}" r="5" fill="#1f1d22"/><circle cx="188" cy="${eyeY}" r="5" fill="#1f1d22"/>`
-    : av.eye==='almond' ? `<path d="M118 ${eyeY} Q132 ${eyeY-11} 146 ${eyeY} Q132 ${eyeY+8} 118 ${eyeY}Z" fill="#fff"/><path d="M174 ${eyeY} Q188 ${eyeY-11} 202 ${eyeY} Q188 ${eyeY+8} 174 ${eyeY}Z" fill="#fff"/><circle cx="132" cy="${eyeY}" r="5" fill="#1f1d22"/><circle cx="188" cy="${eyeY}" r="5" fill="#1f1d22"/>`
-    : av.eye==='happy' ? `<path d="M120 ${eyeY} Q132 ${eyeY-12} 144 ${eyeY}" stroke="#1f1d22" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M176 ${eyeY} Q188 ${eyeY-12} 200 ${eyeY}" stroke="#1f1d22" stroke-width="5" fill="none" stroke-linecap="round"/>`
-    : `<path d="M118 ${eyeY} Q132 ${eyeY-14} 146 ${eyeY-2} Q132 ${eyeY+7} 118 ${eyeY}Z" fill="#fff"/><path d="M174 ${eyeY} Q188 ${eyeY-14} 202 ${eyeY-2} Q188 ${eyeY+7} 174 ${eyeY}Z" fill="#fff"/><circle cx="133" cy="${eyeY-1}" r="5" fill="#1f1d22"/><circle cx="189" cy="${eyeY-1}" r="5" fill="#1f1d22"/>`;
-  const brows = av.brow==='arched' ? `<path d="M118 120 Q132 108 145 117" stroke="#33272b" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M175 117 Q188 108 201 120" stroke="#33272b" stroke-width="4.5" fill="none" stroke-linecap="round"/>`
-    : av.brow==='straight' ? `<line x1="118" y1="118" x2="146" y2="116" stroke="#33272b" stroke-width="4.5" stroke-linecap="round"/><line x1="174" y1="116" x2="202" y2="118" stroke="#33272b" stroke-width="4.5" stroke-linecap="round"/>`
-    : `<path d="M118 119 Q132 113 145 118" stroke="#33272b" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M175 118 Q188 113 201 119" stroke="#33272b" stroke-width="4.5" fill="none" stroke-linecap="round"/>`;
-  const mouth = av.mouth==='soft' ? `<path d="M143 184 Q160 190 176 184" stroke="#9f525d" stroke-width="4" fill="none" stroke-linecap="round"/>`
-    : av.mouth==='full' ? `<path d="M142 183 Q160 196 178 183 Q160 188 142 183Z" fill="#c85d73" opacity=".9"/>`
-    : av.mouth==='cheeky' ? `<path d="M144 184 Q163 200 178 180" stroke="#a84b5b" stroke-width="4" fill="none" stroke-linecap="round"/>`
-    : `<path d="M141 181 Q160 199 178 181" stroke="#a84b5b" stroke-width="4" fill="none" stroke-linecap="round"/>`;
-  const blush = av.blush==='none' ? '' : `<ellipse cx="116" cy="170" rx="18" ry="10" fill="${av.blush==='soft'?'#f3b4bb':av.blush==='peach'?'#f1b48a':'#f092b2'}" opacity=".35"/><ellipse cx="205" cy="170" rx="18" ry="10" fill="${av.blush==='soft'?'#f3b4bb':av.blush==='peach'?'#f1b48a':'#f092b2'}" opacity=".35"/>`;
-  const makeup = av.makeup==='none' ? '' : av.makeup==='natural' ? `<path d="M118 134 Q132 126 146 134" stroke="#8e6168" stroke-width="2" fill="none"/><path d="M174 134 Q188 126 202 134" stroke="#8e6168" stroke-width="2" fill="none"/>`
-    : av.makeup==='glam' ? `<path d="M116 134 Q132 123 149 134" stroke="#000" stroke-width="2.4" fill="none"/><path d="M172 134 Q188 123 205 134" stroke="#000" stroke-width="2.4" fill="none"/><path d="M149 134 l6 -2" stroke="#000" stroke-width="2.4" stroke-linecap="round"/><path d="M205 134 l6 -2" stroke="#000" stroke-width="2.4" stroke-linecap="round"/>`
-    : `<path d="M116 132 Q132 124 148 132" stroke="#9c7af6" stroke-width="2.4" fill="none"/><path d="M172 132 Q188 124 204 132" stroke="#f480bf" stroke-width="2.4" fill="none"/>`;
-
-  const hairShapes = {
-    'long-wave':`<path d="M95 78 Q120 35 159 34 Q205 34 229 78 L236 122 Q233 164 218 214 Q210 245 219 281 L201 281 Q195 229 196 204 Q181 215 159 215 Q137 215 122 204 Q123 228 117 281 L98 281 Q107 244 99 213 Q83 164 86 119 Z" fill="${hair}"/>`,
-    'short-bob':`<path d="M94 82 Q117 39 160 36 Q201 38 226 81 Q228 129 214 171 Q190 194 160 196 Q126 194 104 171 Q89 128 94 82Z" fill="${hair}"/><rect x="98" y="152" width="30" height="62" rx="14" fill="${hair}"/><rect x="192" y="152" width="30" height="62" rx="14" fill="${hair}"/>`,
-    'ponytail':`<path d="M95 80 Q116 38 159 36 Q202 36 225 82 L223 138 Q216 123 205 116 Q217 155 212 198 Q194 185 174 179 Q160 175 146 179 Q127 185 108 198 Q103 156 115 118 Q104 126 96 138 Z" fill="${hair}"/><path d="M218 107 Q254 131 246 190 Q239 225 213 249" stroke="${hair}" stroke-width="20" fill="none" stroke-linecap="round"/>`,
-    'bun':`<circle cx="160" cy="49" r="30" fill="${hair}"/><path d="M95 83 Q116 37 160 36 Q203 36 225 82 Q225 133 207 173 Q184 193 160 196 Q135 193 112 173 Q94 133 95 83Z" fill="${hair}"/>`,
-    'pixie':`<path d="M96 86 Q114 46 160 41 Q203 42 226 85 Q216 66 196 61 Q182 41 150 46 Q113 51 96 86Z" fill="${hair}"/><path d="M103 95 Q129 72 160 72 Q201 72 220 97 Q214 157 160 194 Q104 157 103 95Z" fill="${hair}" opacity=".72"/>`,
-    'braids':`<path d="M94 82 Q116 37 160 36 Q204 36 226 82 Q225 133 208 170 Q183 195 160 197 Q136 194 112 170 Q95 133 94 82Z" fill="${hair}"/><path d="M110 148 Q95 183 102 216 Q106 242 99 279" stroke="${hair}" stroke-width="18" fill="none" stroke-linecap="round"/><path d="M210 148 Q225 183 218 216 Q214 242 221 279" stroke="${hair}" stroke-width="18" fill="none" stroke-linecap="round"/>`,
-    'curly':`<path d="M95 85 Q114 42 160 39 Q208 39 225 84 Q213 66 195 59 Q198 80 187 89 Q179 64 160 59 Q141 65 132 89 Q122 80 125 61 Q108 67 95 85Z" fill="${hair}"/><g fill="${hair}"><circle cx="109" cy="90" r="17"/><circle cx="132" cy="71" r="19"/><circle cx="158" cy="62" r="22"/><circle cx="188" cy="71" r="19"/><circle cx="211" cy="91" r="17"/><circle cx="102" cy="117" r="15"/><circle cx="218" cy="117" r="15"/></g>`,
-    'wolf':`<path d="M92 82 Q121 33 160 34 Q198 35 226 82 L229 115 Q220 107 209 104 Q219 125 217 149 Q209 144 199 142 Q201 172 186 194 Q173 181 160 179 Q146 181 133 194 Q118 172 120 142 Q110 144 102 149 Q100 124 111 104 Q99 108 91 116 Z" fill="${hair}"/>`,
-    'quiff':`<path d="M96 94 Q105 54 146 48 Q152 25 176 26 Q210 28 228 85 Q210 69 191 68 Q176 52 151 57 Q122 60 96 94Z" fill="${hair}"/><path d="M109 93 Q129 74 159 73 Q201 74 217 97 Q211 156 160 194 Q109 156 109 93Z" fill="${hair}" opacity=".78"/>`,
-    'fade':`<path d="M110 100 Q115 67 159 54 Q200 67 209 100 Q205 156 160 194 Q114 156 110 100Z" fill="${hair}"/><path d="M106 109 Q98 153 106 180" stroke="${hair}" stroke-width="8" stroke-linecap="round" opacity=".45"/><path d="M214 109 Q222 153 214 180" stroke="${hair}" stroke-width="8" stroke-linecap="round" opacity=".45"/>`,
-    'spiky':`<path d="M97 94 L111 62 L129 76 L141 48 L160 69 L178 45 L192 74 L209 58 L224 95 Q214 153 160 194 Q105 153 97 94Z" fill="${hair}"/>`,
-    'mid-part':`<path d="M95 83 Q118 37 160 36 Q201 36 225 83 L217 134 Q204 114 187 102 Q177 120 160 121 Q143 120 133 102 Q116 114 103 134 Z" fill="${hair}"/><path d="M160 38 L160 118" stroke="rgba(255,255,255,.2)" stroke-width="4"/>
-    `
-  };
-  const neck = `<rect x="144" y="208" width="32" height="34" rx="14" fill="${skin}"/>`;
-  const shoulders = av.body==='slim'?{x:90,w:140}:av.body==='curvy'?{x:68,w:184}:av.body==='broad'?{x:58,w:204}:{x:76,w:168};
-  const top = {
-    hoodie:`<path d="M${shoulders.x+10} 258 Q${shoulders.x+shoulders.w/2} 222 ${shoulders.x+shoulders.w-10} 258 L${shoulders.x+shoulders.w-18} 360 L${shoulders.x+18} 360 Z" fill="${c1}"/><path d="M126 230 Q160 198 194 230 L186 262 Q160 247 134 262 Z" fill="${c2}"/><path d="M150 252 L145 318 M170 252 L175 318" stroke="${c2}" stroke-width="4" stroke-linecap="round"/>`,
-    jacket:`<path d="M${shoulders.x+8} 255 Q${shoulders.x+shoulders.w/2} 224 ${shoulders.x+shoulders.w-8} 255 L${shoulders.x+shoulders.w-18} 360 L${shoulders.x+18} 360 Z" fill="${c1}"/><path d="M145 232 L175 232 L189 360 L131 360 Z" fill="#f8f5ff"/><path d="M160 232 L160 360" stroke="${c2}" stroke-width="6"/>`,
-    tshirt:`<path d="M${shoulders.x+8} 260 Q${shoulders.x+shoulders.w/2} 228 ${shoulders.x+shoulders.w-8} 260 L${shoulders.x+shoulders.w-18} 360 L${shoulders.x+18} 360 Z" fill="${c1}"/><path d="M139 234 Q160 249 181 234" stroke="${c2}" stroke-width="8" fill="none" stroke-linecap="round"/>`,
-    sweater:`<path d="M${shoulders.x+7} 257 Q${shoulders.x+shoulders.w/2} 223 ${shoulders.x+shoulders.w-7} 257 L${shoulders.x+shoulders.w-14} 360 L${shoulders.x+14} 360 Z" fill="${c1}"/><rect x="126" y="248" width="68" height="16" rx="8" fill="${c2}" opacity=".5"/>`,
-    crop:`<path d="M${shoulders.x+14} 257 Q${shoulders.x+shoulders.w/2} 230 ${shoulders.x+shoulders.w-14} 257 L${shoulders.x+shoulders.w-24} 312 L${shoulders.x+24} 312 Z" fill="${c1}"/><path d="M129 244 Q160 255 191 244" stroke="${c2}" stroke-width="6" fill="none" stroke-linecap="round"/>`,
-    blazer:`<path d="M${shoulders.x+8} 255 Q${shoulders.x+shoulders.w/2} 220 ${shoulders.x+shoulders.w-8} 255 L${shoulders.x+shoulders.w-18} 360 L${shoulders.x+18} 360 Z" fill="${c1}"/><path d="M147 232 L130 290 L153 278 L160 360 L167 278 L190 290 L173 232 Z" fill="${c2}"/>`,
-    'dress-top':`<path d="M${shoulders.x+18} 252 Q${shoulders.x+shoulders.w/2} 227 ${shoulders.x+shoulders.w-18} 252 L${shoulders.x+shoulders.w-4} 360 L${shoulders.x+4} 360 Z" fill="${c1}"/><path d="M134 252 Q160 232 186 252" stroke="${c2}" stroke-width="6" fill="none" stroke-linecap="round"/>`,
-    vest:`<path d="M${shoulders.x+15} 258 Q${shoulders.x+shoulders.w/2} 224 ${shoulders.x+shoulders.w-15} 258 L${shoulders.x+shoulders.w-22} 360 L${shoulders.x+22} 360 Z" fill="#faf7ff"/><path d="M126 250 L154 236 L160 360 L129 360 Z" fill="${c1}"/><path d="M194 250 L166 236 L160 360 L191 360 Z" fill="${c2}"/>`
-  }[av.top];
-  const bottom = av.bottom==='skirt' ? `<path d="M120 310 L200 310 L218 390 L102 390 Z" fill="${c2}"/>`
-    : av.bottom==='dress-skirt' ? `<path d="M108 290 L212 290 L230 390 L90 390 Z" fill="${c2}"/>`
-    : av.bottom==='shorts' ? `<path d="M120 310 L200 310 L194 350 L166 350 L160 325 L154 350 L126 350 Z" fill="${c2}"/>`
-    : av.bottom==='wide-pants' ? `<path d="M120 310 L200 310 L208 392 L170 392 L160 330 L150 392 L112 392 Z" fill="${c2}"/>`
-    : `<path d="M122 310 L198 310 L203 392 L170 392 L160 330 L150 392 L117 392 Z" fill="${c2}"/>`;
-  const legs = (av.bottom==='dress-skirt'||av.bottom==='skirt') ? `<rect x="137" y="344" width="16" height="46" rx="8" fill="${skin}"/><rect x="167" y="344" width="16" height="46" rx="8" fill="${skin}"/>` : (av.bottom==='shorts'?`<rect x="136" y="338" width="18" height="50" rx="8" fill="${skin}"/><rect x="166" y="338" width="18" height="50" rx="8" fill="${skin}"/>`:``);
-  const shoes = av.shoes==='boots' ? `<rect x="128" y="386" width="34" height="16" rx="6" fill="#34222c"/><rect x="158" y="386" width="34" height="16" rx="6" fill="#34222c"/>`
-    : av.shoes==='heels' ? `<path d="M126 394 L160 394 L154 402 L126 402Z" fill="#2e2029"/><path d="M158 394 L192 394 L186 402 L158 402Z" fill="#2e2029"/><path d="M155 394 l0 12" stroke="#2e2029" stroke-width="3"/><path d="M185 394 l0 12" stroke="#2e2029" stroke-width="3"/>`
-    : av.shoes==='loafers' ? `<rect x="126" y="392" width="36" height="10" rx="5" fill="#3c2c27"/><rect x="158" y="392" width="36" height="10" rx="5" fill="#3c2c27"/>`
-    : `<rect x="124" y="390" width="40" height="12" rx="6" fill="#fbfbfd"/><rect x="156" y="390" width="40" height="12" rx="6" fill="#fbfbfd"/>`;
-  const accessory = av.accessory==='glasses' ? `<rect x="115" y="131" width="30" height="20" rx="8" fill="none" stroke="#5e4958" stroke-width="3"/><rect x="176" y="131" width="30" height="20" rx="8" fill="none" stroke="#5e4958" stroke-width="3"/><line x1="145" y1="141" x2="176" y2="141" stroke="#5e4958" stroke-width="3"/>`
-    : av.accessory==='earrings' ? `<circle cx="106" cy="183" r="5" fill="#ffe7a1"/><circle cx="214" cy="183" r="5" fill="#ffe7a1"/>`
-    : av.accessory==='necklace' ? `<path d="M132 234 Q160 258 188 234" stroke="#f7e499" stroke-width="4" fill="none"/><circle cx="160" cy="251" r="6" fill="#f7e499"/>`
-    : av.accessory==='cap' ? `<path d="M104 96 Q130 60 160 60 Q191 60 217 96 L214 116 Q160 94 106 116 Z" fill="${c1}"/><path d="M150 103 Q190 108 222 125" stroke="${c2}" stroke-width="10" stroke-linecap="round"/>`
-    : av.accessory==='beanie' ? `<path d="M108 98 Q121 55 160 54 Q201 56 212 98 Z" fill="${c1}"/><rect x="104" y="95" width="112" height="24" rx="12" fill="${c2}"/>` : '';
-  const faceRect = `<rect x="${face.x}" y="${face.y}" width="${face.w}" height="${face.h}" rx="${face.rx}" fill="${skin}"/>`;
-  const nose = `<path d="M159 149 Q157 164 151 171 Q158 175 167 171" stroke="rgba(110,65,56,.36)" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  const ears = `<circle cx="96" cy="153" r="14" fill="${skin}"/><circle cx="224" cy="153" r="14" fill="${skin}"/>`;
-  const width= big ? 320 : 210; const height = big ? 430 : 280;
-  return `<svg viewBox="0 0 320 430" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" aria-label="avatar"><defs><clipPath id="frame"><rect x="0" y="0" width="320" height="430" rx="28"/></clipPath></defs><g clip-path="url(#frame)"><rect width="320" height="430" fill="${bgStyle(av.background)}"/><circle cx="255" cy="75" r="22" fill="rgba(255,255,255,.22)"/><ellipse cx="160" cy="438" rx="95" ry="22" fill="rgba(0,0,0,.14)"/>
-  ${legs}${shoes}${top}${bottom}
-  ${hairShapes[av.hairStyle]||hairShapes['long-wave']}${neck}${ears}${faceRect}${blush}${makeup}${brows}${eyePath}${nose}${mouth}${accessory}
-  </g></svg>`;
-}
+function avatarSvg(av=defaults,big=true){return window.styleMatchAvatarSvg?window.styleMatchAvatarSvg(av,big):'';}
 function hero(){ layout(`<div class="hero view"><section class="hero-copy"><span class="kicker">✨ صمّموا شخصيتين بسرّية ثم اكشفوهما معاً</span><h1 class="headline">ذوقنا <span class="gradient">سوا</span></h1><p class="subtitle">كل شريك يختار شخصية ذكر أو أنثى، يحدد البشرة والوجه والشعر والمكياج والملابس والألوان، ثم تُجمع الشخصيتان معاً في النهاية وتقيّمان نسبة التوافق والذوق بينكما.</p><div class="hero-feats"><span class="chip">شخصيات كارتونية لطيفة</span><span class="chip">ألوان قابلة للتغيير</span><span class="chip">تصميم سري</span><span class="chip">كشف نهائي وتقييم</span></div><div class="join-card card"><div class="tabs"><button class="tab ${tab==='create'?'active':''}" data-action="tab" data-tab="create">أنشئ غرفة</button><button class="tab ${tab==='join'?'active':''}" data-action="tab" data-tab="join">انضم برمز</button></div><label class="label">اسمك أو اسم الدلع</label><input id="name-input" class="field" maxlength="24" placeholder="مثلاً: روحي" value="${esc(nick)}">${tab==='join'?`<label class="label">رمز الغرفة</label><input id="code-input" class="field code" maxlength="6" placeholder="ABC123" value="${esc(invite)}">`:''}<button class="btn primary wide" data-action="${tab==='create'?'create':'join'}" ${(!connected||busy)?'disabled':''}>${tab==='create'?'ابدأ اللعبة ✨':'ادخل الغرفة 💌'}</button><p class="hint" style="margin:10px 2px 0">كل لاعب من جهازه • غرف خاصة لشخصين • بدون حساب</p></div></section><aside class="hero-show"><div class="orb">${avatarSvg({...defaults, gender:'female',top:'dress-top',bottom:'dress-skirt',hairStyle:'ponytail',color1:'#EC4899',color2:'#F472B6',background:'candy'}, false)}<div class="float f1">اختيار سرّي 🤫</div><div class="float f2">كشف معاً 💞</div><div class="float f3">تقييم الذوق %</div></div></aside></div>`); }
 function roomInfo(p, you){ return `<div class="member"><div class="avatar-dot">${p.id===you?'أنت':'♡'}</div><div><div class="meta-name">${esc(p.name)} ${p.id===you?'(أنت)':''}</div><div class="meta-sub ${p.connected?'green':'orange'}">${p.connected?'● متصل':''} ${p.ready?'• جاهز':''} ${p.rated?'• قيّم':''}</div></div></div>`; }
 function lobby(){ const me=room.players.find(p=>p.id===room.youId)||{}; const host=room.hostId===room.youId; layout(`<div class="room-wrap view"><aside class="side card"><p class="eyebrow">غرفة خاصة لشخصين</p><h2 class="view-title">ابدأوا تنسيق الشخصيات</h2><div class="code-box"><div class="hint">رمز الغرفة</div><div class="room-code">${esc(room.code)}</div><div class="toolbar"><button class="btn primary" data-action="copy">نسخ رابط الدعوة</button><button class="btn secondary" data-action="share">مشاركة</button></div></div><div class="stack">${room.players.map(p=>roomInfo(p, room.youId)).join('')}${room.players.length<2?`<div class="member"><div class="avatar-dot">+</div><div><div class="meta-name">بانتظار الشريك</div><div class="meta-sub">أرسل له الرابط أو الرمز</div></div></div>`:''}</div><div style="height:14px"></div><div class="pill">${me.ready?'✅ أنهيت تصميم شخصيتك':'🎨 لم تكمل شخصيتك بعد'}</div><div style="height:12px"></div><div class="actions"><button class="btn ${host?'primary':'secondary'}" data-action="reveal" ${(!host||room.players.length!==2||room.players.some(p=>!p.ready))?'disabled':''}>اكشفوا الشخصيتين ✨</button><button class="btn ghost" data-action="leave">مغادرة</button></div><p class="note">${host?'يمكنك الكشف عندما يجهز الطرفان.':'بانتظار صاحب الغرفة ليكشف الشخصيتين بعد الانتهاء.'}</p></aside><section class="workbench card">${editor()}</section></div>`); }
-function editor(){ return `<div class="editor-grid"><div class="avatar-stage"><div class="stage-card"><div class="avatar-frame">${avatarSvg(avatar,true)}</div></div></div><div class="editor-card"><div class="topline"><div><p class="eyebrow">محرّر الشخصية</p><h3 style="margin:0;font-size:1.45rem">صمّم أفاتارك</h3></div><div class="toolbar"><button class="btn primary" data-action="save-avatar">احفظ شخصيتي</button><button class="btn secondary" data-action="reset-avatar">إعادة الضبط</button></div></div>${sectionChoice('الهوية',['gender','body'])}${sectionChoice('ملامح الوجه',['face','eye','brow','mouth'])}${sectionColorSection('البشرة والمكياج',['skin','blush','makeup','hairColor'])}${sectionChoice('الشعر والملابس',['hairStyle','top','bottom','shoes','accessory','background'])}${sectionColorSection('ألوان اللبس',['color1','color2'])}<p class="note">اختياراتك مخفية عن الطرف الآخر حتى لحظة الكشف. يمكنك تغيير كل شيء ثم الضغط على «احفظ شخصيتي».</p></div></div>`; }
-function sectionChoice(title, keys){ return `<div class="section"><h3>${title}</h3>${keys.map(k=>`<div style="margin:0 0 12px"><div class="hint" style="margin-bottom:7px">${fieldTitle(k)}</div><div class="subgrid">${Object.entries(optionLabels[k]).map(([val,label])=>`<button class="opt ${avatar[k]===val?'active':''}" data-action="set" data-key="${k}" data-value="${val}">${label}</button>`).join('')}</div></div>`).join('')}</div>`; }
-function sectionColorSection(title, keys){ return `<div class="section"><h3>${title}</h3>${keys.map(k=> colorSets[k] ? `<div style="margin:0 0 12px"><div class="hint" style="margin-bottom:7px">${fieldTitle(k)}</div><div class="palette">${colorSets[k].map(v=>`<button class="sw ${avatar[k]===v?'active':''}" data-action="set" data-key="${k}" data-value="${v}" style="background:${v}"></button>`).join('')}</div></div>` : `<div style="margin:0 0 12px"><div class="hint" style="margin-bottom:7px">${fieldTitle(k)}</div><div class="subgrid">${Object.entries(optionLabels[k]).map(([val,label])=>`<button class="opt ${avatar[k]===val?'active':''}" data-action="set" data-key="${k}" data-value="${val}">${label}</button>`).join('')}</div></div>`).join('')}</div>`; }
-function fieldTitle(k){ const names={gender:'الجنس',body:'بنية الجسم',face:'شكل الوجه',eye:'العيون',brow:'الحواجب',mouth:'الفم',skin:'لون البشرة',blush:'البلاشر',makeup:'المكياج',hairStyle:'الشعر',hairColor:'لون الشعر',top:'القطعة العلوية',bottom:'القطعة السفلية',shoes:'الأحذية',accessory:'الإكسسوارات',background:'الخلفية',color1:'اللون الأساسي',color2:'اللون الثانوي'}; return names[k]||k; }
+
+const tabs=[['👤','الهوية'],['😊','الوجه'],['💄','المظهر'],['💇','الشعر'],['👕','العلوي'],['👖','السفلي'],['👟','الأحذية'],['✨','الإضافات'],['🎨','الألوان']];
+let activeEditorTab=0;
+const wardrobe={
+ male:{top:['hoodie','tshirt','jacket','denim','leather','bomber','varsity','coat','sweater','knit','cardigan','blazer','suit','shirt','polo','vest'],bottom:['jeans','pants','chinos','shorts','cargos','wide-pants'],shoes:['sneakers','boots','loafers','sandals']},
+ female:{top:['hoodie','tshirt','jacket','denim','leather','bomber','coat','sweater','knit','cardigan','blazer','shirt','blouse','crop','vest','dress-top','dress','maxi-dress'],bottom:['jeans','pants','chinos','shorts','cargos','wide-pants','leggings','skirt','mini-skirt'],shoes:['sneakers','boots','heels','loafers','sandals']}
+};
+function choicesFor(k){ const entries=Object.entries(optionLabels[k]||{});return wardrobe[avatar.gender]?.[k]?entries.filter(([v])=>wardrobe[avatar.gender][k].includes(v)):entries;}
+function sectionChoice(title,keys,picture=false){return '<div class="editor-pane"><div class="pane-title">'+title+'</div>'+keys.filter(k=>k!=='facialHair'||avatar.gender==='male').map(k=>'<div class="field-group"><div class="hint">'+fieldTitle(k)+'</div><div class="'+(picture?'garment-list':'subgrid')+'">'+choicesFor(k).map(([v,name])=>'<button type="button" class="'+(picture?'garment-choice ':'opt ')+(avatar[k]===v?'active':'')+'" data-action="set" data-key="'+k+'" data-value="'+v+'">'+(picture?'<span class="garment-thumb">'+avatarSvg({...avatar,[k]:v},false)+'</span>':'')+'<span>'+name+'</span></button>').join('')+'</div></div>').join('')+'</div>';}
+function sectionColorSection(title, keys){return '<div class="editor-pane"><div class="pane-title">'+title+'</div>'+keys.map(k=>'<div class="field-group"><div class="hint">'+fieldTitle(k)+'</div>'+(colorSets[k]?'<div class="palette">'+colorSets[k].map(v=>'<button type="button" aria-label="'+v+'" class="sw '+(avatar[k]===v?'active':'')+'" data-action="set" data-key="'+k+'" data-value="'+v+'" style="background:'+v+'"></button>').join('')+'</div>':'<div class="subgrid">'+choicesFor(k).map(([v,label])=>'<button type="button" class="opt '+(avatar[k]===v?'active':'')+'" data-action="set" data-key="'+k+'" data-value="'+v+'">'+label+'</button>').join('')+'</div>')+'</div>').join('')+'</div>';}
+function paneHtml(i){switch(i){
+case 0:return sectionChoice('الجنس وبنية الجسم',['gender','body']);
+case 1:return sectionChoice('ملامح الوجه',['face','eye','brow','mouth','facialHair']);
+case 2:return sectionColorSection('البشرة والمكياج',['skin','blush','makeup']);
+case 3:return sectionChoice('تسريحات الشعر',['hairStyle'])+sectionColorSection('لون الشعر',['hairColor']);
+case 4:return sectionChoice('الملابس العلوية — عاين كل قطعة',['top'],true);
+case 5:return sectionChoice('البناطيل والتنانير',['bottom'],true);
+case 6:return sectionChoice('الأحذية',['shoes'],true);
+case 7:return sectionChoice('الإكسسوارات والخلفية',['accessory','background']);
+default:return sectionColorSection('ألوان الملابس',['color1','color2']);
+}}
+function editor(){return '<div class="editor-grid">'+
+ '<div class="avatar-stage"><div class="avatar-stage-inner"><div class="avatar-frame" id="live-avatar">'+avatarSvg(avatar,true)+'</div><div class="stage-caption">✨ شخصيتك كما ستظهر عند الكشف</div><div class="stage-note">كل تغيير ينعكس فوراً • تصميمك سري</div></div></div>'+
+ '<div class="editor-card"><div class="editor-heading"><div><p class="eyebrow">غرفة الملابس</p><h3>اصنع شخصيتك على ذوقك</h3></div></div>'+
+ '<div class="editor-nav" role="tablist">'+tabs.map(([em,txt],i)=>'<button type="button" data-action="category" data-index="'+i+'" class="'+(activeEditorTab===i?'active':'')+'">'+em+' '+txt+'</button>').join('')+'</div>'+
+ '<div class="editor-content" id="editor-content">'+paneHtml(activeEditorTab)+'</div>'+
+ '<div class="editor-bottom"><button class="btn primary" data-action="save-avatar">💗 جاهز، احفظ الشخصية</button><button class="btn secondary" data-action="reset-avatar">إعادة الضبط</button></div></div></div>';}
+function redrawAvatar(){document.getElementById('live-avatar')?.replaceChildren();const el=document.getElementById('live-avatar');if(el)el.innerHTML=avatarSvg(avatar,true);}
+function redrawChoices(){const el=document.getElementById('editor-content');if(el)el.innerHTML=paneHtml(activeEditorTab);}
+function fieldTitle(k){ const names={gender:'الجنس',body:'بنية الجسم',facialHair:'اللحية',face:'شكل الوجه',eye:'العيون',brow:'الحواجب',mouth:'الفم',skin:'لون البشرة',blush:'البلاشر',makeup:'المكياج',hairStyle:'الشعر',hairColor:'لون الشعر',top:'القطعة العلوية',bottom:'القطعة السفلية',shoes:'الأحذية',accessory:'الإكسسوارات',background:'الخلفية',color1:'اللون الأساسي',color2:'اللون الثانوي'}; return names[k]||k; }
 function reveal(scored=false){ const host=room.hostId===room.youId; const myRated=(room.players.find(p=>p.id===room.youId)||{}).rated; const showRate = room.phase==='revealed' && !myRated; layout(`<div class="view reveal-wrap card" style="width:100%"><div class="topline"><div><p class="eyebrow">لحظة الكشف</p><h2 class="view-title">شخصيتاكما جنباً إلى جنب ✨</h2></div><div class="toolbar"><button class="btn secondary" data-action="restart" ${host?'':'disabled'}>${host?'جولة جديدة':'بانتظار صاحب الغرفة'}</button><button class="btn ghost" data-action="leave">مغادرة</button></div></div><div class="duo">${room.players.map(p=>`<div class="duo-card card"><div class="duo-head"><div><div class="name-tag">${esc(p.name)} ${p.id===room.youId?'(أنت)':''}</div><div class="hint">${p.rated?'تم التقييم ✅':'ينتظر التقييم'}</div></div><span class="pill">${p.avatar.gender==='female'?'👗':'🧥'} ${optionLabels.gender[p.avatar.gender]}</span></div><div class="center">${avatarSvg(p.avatar,true)}</div><div class="hint" style="margin-top:10px">${optionLabels.hairStyle[p.avatar.hairStyle]} • ${optionLabels.top[p.avatar.top]} • ${optionLabels.bottom[p.avatar.bottom]}</div></div>`).join('')}</div>${showRate?`<div class="card panel" style="margin-top:18px"><h3 style="margin-top:0">قيّموا التوافق والذوق</h3><div class="range-row"><div class="range-top"><span>نسبة التوافق</span><strong id="compat-value">${ratings.compat}%</strong></div><input id="compat-input" class="slider" type="range" min="0" max="100" step="1" value="${ratings.compat}"></div><div class="range-row"><div class="range-top"><span>نسبة إعجابك بالذوق</span><strong id="style-value">${ratings.style}%</strong></div><input id="style-input" class="slider" type="range" min="0" max="100" step="1" value="${ratings.style}"></div><div class="toolbar" style="margin-top:14px"><button class="btn primary" data-action="submit-rating">إرسال تقييمي 💞</button></div><p class="note">بعد أن يرسل الطرفان التقييم، تظهر النتيجة النهائية مباشرة.</p></div>`:''}${scored&&room.result?resultsView():''}</div>`); }
 function resultsView(){ return `<div class="card panel" style="margin-top:18px"><div class="results"><div><p class="eyebrow">النتيجة النهائية</p><h3 style="margin:0;font-size:1.55rem">مستوى التوافق بينكما</h3></div><div class="big-score"><div class="score-box"><span>توافقكما حسب تقييمكما</span><strong>${room.result.compatibility}%</strong></div><div class="score-box"><span>إعجابكما بالذوق</span><strong>${room.result.style}%</strong></div><div class="score-box"><span>تشابه الاختيارات تلقائياً</span><strong>${room.result.auto}%</strong></div></div><div class="note">نسبة التوافق تمثل متوسط تقييم الطرفين. أما نسبة التشابه التلقائي فمبنية على تقارب عناصر الشخصية: الشعر، الملامح، الملابس، الألوان، والخلفية. يمكنكم بدء جولة جديدة وتنسيق شخصيات مختلفة تماماً.</div></div></div>`; }
 function render(){ if(!room) return hero(); if(room.phase==='lobby' || room.phase==='ready') return lobby(); if(room.phase==='revealed') return reveal(false); if(room.phase==='scored') return reveal(true); hero(); }
@@ -210,8 +220,20 @@ root.addEventListener('click',e=>{
   if(action==='copy'){ copyText(sharedUrl(room.code)); return; }
   if(action==='share'){ const u=sharedUrl(room.code); if(navigator.share) navigator.share({title:'ذوقنا سوا',text:'تعال ننسق شخصياتنا سوا ✨',url:u}).catch(()=>{}); else copyText(u); return; }
   if(action==='leave'){ if(!confirm('هل تريد مغادرة الغرفة؟')) return; emit('room:leave',{},()=>clearRoom()); return; }
-  if(action==='set'){ avatar[btn.dataset.key]=btn.dataset.value; saveAvatar(); render(); return; }
-  if(action==='reset-avatar'){ avatar={...defaults}; saveAvatar(); render(); return; }
+  if(action==='category'){activeEditorTab=Number(btn.dataset.index);redrawChoices();root.querySelectorAll('.editor-nav button').forEach((b,i)=>b.classList.toggle('active',i===activeEditorTab));return;}
+  if(action==='set'){
+    const key=btn.dataset.key;
+    avatar[key]=btn.dataset.value;
+    if(key==='gender'){
+      avatar.facialHair=avatar.gender==='male'?'short':'none';
+      if(avatar.gender==='male'&&['dress-top','dress','maxi-dress','crop','blouse'].includes(avatar.top))avatar.top='hoodie';
+      if(avatar.gender==='male'&&['skirt','mini-skirt','leggings'].includes(avatar.bottom))avatar.bottom='jeans';
+      if(avatar.gender==='male'&&avatar.shoes==='heels')avatar.shoes='sneakers';
+      avatar.hairStyle=avatar.gender==='male'?'quiff':'long-wave';
+    }
+    saveAvatar();redrawAvatar();redrawChoices();return;
+  }
+  if(action==='reset-avatar'){ avatar={...defaults}; saveAvatar(); redrawAvatar();redrawChoices(); return; }
   if(action==='save-avatar'){ saveAvatar(); emit('avatar:save',{avatar},()=>toast('تم حفظ شخصيتك بنجاح ✨')); return; }
   if(action==='reveal'){ emit('game:reveal',{}); return; }
   if(action==='submit-rating'){ emit('rate:submit',ratings,()=>toast('تم إرسال تقييمك 💞')); return; }
