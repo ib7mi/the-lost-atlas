@@ -3,7 +3,7 @@ const express = require('express');
 const http = require('http');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
-const questions = require('./questions').map(q=>({
+const questions = [...require('./questions'), ...require('./spicy')].map(q=>({
  ...q, id:crypto.createHash('sha256').update(q.type+'|'+q.text).digest('hex').slice(0,16)
 }));
 const knownQuestionIds = new Set(questions.map(q=>q.id));
@@ -16,7 +16,7 @@ const server = http.createServer(app);
 const io = new Server(server, { transports: ['websocket','polling'], pingTimeout: 24000 });
 const rooms = new Map();
 const MAX_ROOMS = 10000;
-const VIBES = new Set(['sweet','funny','deep','mix']);
+const VIBES = new Set(['sweet','funny','deep','spicy','mix']);
 const TYPES = ['truth','dare','choice','memory'];
 
 const cleanName = x => typeof x === 'string' ? x.trim().slice(0,24).replace(/[<>\r\n]/g,'') : '';
@@ -105,7 +105,7 @@ io.on('connection', socket=>{
   const room=inRoom(socket,ack);if(!room)return;
   if(socket.data.playerId!==room.hostId||room.phase!=='lobby')return ackReply(ack,{ok:false,error:'فقط صاحب الغرفة يغيّر الإعدادات قبل البدء.'});
   if(VIBES.has(settings.vibe))room.vibe=settings.vibe;
-  if([10,12,20].includes(settings.length))room.length=settings.length;
+  if([10,12,20,30,50].includes(settings.length))room.length=settings.length;
   ackReply(ack,{ok:true});broadcast(room);
  });
  socket.on('game:start',(_payload={},ack)=>{
